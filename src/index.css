@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+:root {
+  --font-heading: 'Syne Variable', 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'Plus Jakarta Sans Variable', 'Helvetica Neue', Arial, sans-serif;
+  --bg-cream: #F3E1D3;
+  --text-ink: #141414;
+  --text-muted: #5A524C;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-body);
+  background-color: var(--bg-cream);
+  color: var(--text-ink);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@keyframes cursor-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+.animate-cursor-blink {
+  animation: cursor-blink 1s step-end infinite;
+}
