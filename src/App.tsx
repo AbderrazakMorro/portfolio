@@ -695,16 +695,16 @@ export default function App() {
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: shouldReduceMotion ? 'auto' : 'smooth' })}
-          className="flex items-center gap-2.5 text-[#141414] bg-transparent border-0 p-0 md:cursor-none"
+          className="group flex items-center gap-2.5 text-[#141414] bg-transparent border-0 p-0 md:cursor-none"
           {...interactiveHandlers}
         >
           <span
-            className="text-[22px] sm:text-[26px] font-bold tracking-tight text-[#141414] uppercase"
+            className="text-[22px] sm:text-[26px] font-bold tracking-tight text-[#141414] uppercase transition-opacity duration-200 group-hover:opacity-75"
             style={{ fontFamily: 'var(--font-heading)' }}
           >
             {SITE_CONFIG.name}®
           </span>
-          <span className="text-[22px] sm:text-[26px] text-[#141414] select-none">
+          <span className="text-[22px] sm:text-[26px] text-[#141414] select-none transition-transform duration-300 ease-out group-hover:rotate-45">
             ✳︎
           </span>
         </button>
@@ -719,39 +719,47 @@ export default function App() {
               key={chapter.id}
               type="button"
               onClick={() => scrollToChapter(idx)}
-              className={`text-[16px] lg:text-[17px] bg-transparent border-0 p-0 transition-opacity md:cursor-none ${
+              className={`group relative text-[16px] lg:text-[17px] bg-transparent border-0 py-1 px-0 transition-opacity duration-200 md:cursor-none ${
                 activeChapter === idx
                   ? 'text-[#141414] font-medium opacity-100'
                   : 'text-[#141414] opacity-70 hover:opacity-100'
               }`}
               {...interactiveHandlers}
             >
-              {chapter.navLabel}
+              <span>{chapter.navLabel}</span>
+              <span
+                className={`pointer-events-none absolute left-0 bottom-0 h-[1.5px] w-full bg-[#141414] origin-left transition-transform duration-300 ease-out ${
+                  activeChapter === idx ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
+                }`}
+              />
             </button>
           ))}
           <button
             type="button"
             onClick={() => scrollToId('activities')}
-            className="text-[16px] lg:text-[17px] text-[#141414] opacity-70 hover:opacity-100 bg-transparent border-0 p-0 transition-opacity md:cursor-none"
+            className="group relative text-[16px] lg:text-[17px] text-[#141414] opacity-70 hover:opacity-100 bg-transparent border-0 py-1 px-0 transition-opacity duration-200 md:cursor-none"
             {...interactiveHandlers}
           >
-            Gallery
+            <span>Gallery</span>
+            <span className="pointer-events-none absolute left-0 bottom-0 h-[1.5px] w-full bg-[#141414] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out" />
           </button>
           <button
             type="button"
             onClick={() => scrollToId('para-formation')}
-            className="text-[16px] lg:text-[17px] text-[#141414] opacity-70 hover:opacity-100 bg-transparent border-0 p-0 transition-opacity md:cursor-none"
+            className="group relative text-[16px] lg:text-[17px] text-[#141414] opacity-70 hover:opacity-100 bg-transparent border-0 py-1 px-0 transition-opacity duration-200 md:cursor-none"
             {...interactiveHandlers}
           >
-            Para-Formation
+            <span>Para-Formation</span>
+            <span className="pointer-events-none absolute left-0 bottom-0 h-[1.5px] w-full bg-[#141414] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out" />
           </button>
           <button
             type="button"
             onClick={() => scrollToId('certificates')}
-            className="text-[16px] lg:text-[17px] text-[#141414] opacity-70 hover:opacity-100 bg-transparent border-0 p-0 transition-opacity md:cursor-none"
+            className="group relative text-[16px] lg:text-[17px] text-[#141414] opacity-70 hover:opacity-100 bg-transparent border-0 py-1 px-0 transition-opacity duration-200 md:cursor-none"
             {...interactiveHandlers}
           >
-            Credentials
+            <span>Credentials</span>
+            <span className="pointer-events-none absolute left-0 bottom-0 h-[1.5px] w-full bg-[#141414] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out" />
           </button>
         </nav>
 
@@ -759,7 +767,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => handleCopyEmail(true)}
-          className="hidden md:inline-block bg-transparent border-0 p-0 text-[16px] lg:text-[17px] text-[#141414] underline underline-offset-4 decoration-[#141414]/80 hover:opacity-55 transition-opacity md:cursor-none"
+          className="hidden md:inline-block bg-transparent border-0 p-0 text-[16px] lg:text-[17px] text-[#141414] underline underline-offset-4 decoration-[#141414]/80 hover:opacity-65 hover:-translate-y-[1px] transition-all duration-200 md:cursor-none"
           {...interactiveHandlers}
         >
           {headerToast ? `Copied: ${SITE_CONFIG.email}` : 'Get in touch'}
