@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { motion, useMotionValue, useSpring } from 'framer-motion';
-import { ArrowUpRight, Check, Copy } from 'lucide-react';
-
-interface ProjectItem {
-  title: string;
-  category: string;
-  description: string;
-  tags: string[];
-}
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
+import { ArrowUpRight, Check, ChevronDown, Copy, Play } from 'lucide-react';
+import {
+  PROJECTS,
+  type ArchitectureLayer,
+  type ProjectItem,
+} from './data/projects';
+import { LiveDemoModal } from './components/LiveDemoModal';
+import { ActivitiesGallery } from './components/ActivitiesGallery';
+import { ParaUniversitySection } from './components/ParaUniversitySection';
+import { CertificatesSection } from './components/CertificatesSection';
 
 interface ChapterConfig {
   id: '01-intro' | '02-graduate' | '03-developer' | '04-sports' | '05-theatre';
@@ -21,7 +23,6 @@ interface ChapterConfig {
   institution?: string;
   highlights?: string[];
   stackTags?: string[];
-  projects?: ProjectItem[];
 }
 
 const CHAPTERS: ChapterConfig[] = [
@@ -65,36 +66,6 @@ const CHAPTERS: ChapterConfig[] = [
       'WebRTC',
       'Playwright',
     ],
-    projects: [
-      {
-        title: 'Mafia Online',
-        category: 'Real-Time Multiplayer PWA',
-        description:
-          'Full-stack social deduction game featuring live WebRTC voice/video rooms, custom game roles, and Supabase Row Level Security.',
-        tags: ['Next.js', 'WebRTC', 'Supabase'],
-      },
-      {
-        title: 'Sizer',
-        category: 'Architecture & Design Platform',
-        description:
-          'Studio management platform with serial-number project tracking, deferred client authentication, and minimalist architectural UI.',
-        tags: ['React', 'TypeScript', 'PostgreSQL'],
-      },
-      {
-        title: 'SafarAI',
-        category: 'AI Travel Concierge',
-        description:
-          'Intelligent Moroccan itinerary planner integrating Gemini and Groq LLMs with Foursquare Places data and custom zellige visual identity.',
-        tags: ['Next.js', 'Gemini', 'Groq'],
-      },
-      {
-        title: 'Menuisier Digital',
-        category: 'Offline-First E-Commerce PWA',
-        description:
-          'Bespoke woodworking customization platform built with offline catalog browsing, Background Sync order queues, and phase tracking.',
-        tags: ['PWA', 'IndexedDB', 'Node.js'],
-      },
-    ],
   },
   {
     id: '04-sports',
@@ -119,6 +90,14 @@ const CHAPTERS: ChapterConfig[] = [
       'Editorial & Typography Craft: Bilingual Arabic-French poetic writing, custom LaTeX typesetting, and luxury minimalist visual branding.',
     ],
   },
+];
+
+const ARCHITECTURE_LAYERS: ArchitectureLayer[] = [
+  'All',
+  'Frontend',
+  'Backend',
+  'Data/Infra',
+  'Creative Tech',
 ];
 
 const SITE_CONFIG = {
@@ -245,10 +224,15 @@ function playClickSound() {
   }
 }
 
-function useTypewriter(text: string, speed = 32, startDelay = 450) {
-  const [displayed, setDisplayed] = useState('');
+function useTypewriter(text: string, speed = 32, startDelay = 450, instant = false) {
+  const [displayed, setDisplayed] = useState(instant ? text : '');
 
   useEffect(() => {
+    if (instant) {
+      setDisplayed(text);
+      return;
+    }
+
     let intervalId: number | undefined;
     const delayId = window.setTimeout(() => {
       let index = 0;
@@ -267,7 +251,7 @@ function useTypewriter(text: string, speed = 32, startDelay = 450) {
         window.clearInterval(intervalId);
       }
     };
-  }, [text, speed, startDelay]);
+  }, [text, speed, startDelay, instant]);
 
   return displayed;
 }
@@ -282,34 +266,15 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function sampleTopLeftRgb(img: HTMLImageElement): { r: number; g: number; b: number; css: string } {
-  const sampler = document.createElement('canvas');
-  sampler.width = 4;
-  sampler.height = 4;
-  const ctx = sampler.getContext('2d');
-  if (!ctx) {
-    return { r: 243, g: 225, b: 211, css: 'rgb(243, 225, 211)' };
-  }
-  ctx.drawImage(img, 0, 0);
-  const pixel = ctx.getImageData(2, 2, 1, 1).data;
-  const r = pixel[0];
-  const g = pixel[1];
-  const b = pixel[2];
-  return { r, g, b, css: `rgb(${r}, ${g}, ${b})` };
-}
-
 async function preloadSequence(
   urls: string[],
   isCancelled: () => boolean,
-  onFirstReady?: (img: HTMLImageElement) => void,
 ): Promise<ImageBitmap[]> {
   if (urls.length === 0) return [];
 
   const result: ImageBitmap[] = new Array(urls.length);
   const firstImg = await loadImage(urls[0]);
   if (isCancelled()) return [];
-
-  onFirstReady?.(firstImg);
 
   const firstBitmap = await createImageBitmap(firstImg, {
     resizeWidth: 1280,
@@ -353,17 +318,12 @@ async function preloadSequence(
 }
 
 export default function App() {
+  const shouldReduceMotion = useReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sectionRefs = useRef<(HTMLElement | null)[]>([]);
   const bitmapsMapRef = useRef<Map<string, ImageBitmap[]>>(new Map());
   const chapterUrlsRef = useRef<Record<ChapterConfig['id'], string[]>>(resolveAllChapterUrls());
-
-  const bgColorRef = useRef<{ r: number; g: number; b: number; css: string }>({
-    r: 243,
-    g: 225,
-    b: 211,
-    css: 'rgb(243, 225, 211)',
-  });
+  const updateScrollRef = useRef<() => void>(() => {});
 
   const activeChapterRef = useRef<number>(0);
   const targetFrame = useRef<number>(0);
@@ -382,7 +342,16 @@ export default function App() {
   const [cursorHovered, setCursorHovered] = useState(false);
   const [cursorVisible, setCursorVisible] = useState(false);
 
-  const typewriterSubtitle = useTypewriter(CHAPTERS[0].subtitle ?? '', 32, 450);
+  const [selectedLayer, setSelectedLayer] = useState<ArchitectureLayer>('All');
+  const [expandedTradeoffId, setExpandedTradeoffId] = useState<string | null>(null);
+  const [demoProject, setDemoProject] = useState<ProjectItem | null>(null);
+
+  const typewriterSubtitle = useTypewriter(
+    CHAPTERS[0].subtitle ?? '',
+    32,
+    450,
+    Boolean(shouldReduceMotion),
+  );
 
   const mouseX = useMotionValue(-100);
   const mouseY = useMotionValue(-100);
@@ -396,7 +365,8 @@ export default function App() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const ctx = canvas.getContext('2d', { alpha: false });
+    // Transparent canvas paired with CSS mix-blend-multiply removes white frame backgrounds cleanly.
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
     const getChapterBitmaps = (chapterIdx: number): ImageBitmap[] => {
@@ -432,10 +402,8 @@ export default function App() {
     const drawStage = (chapterIdx: number, frameIdx: number, offsetX: number) => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const bg = bgColorRef.current;
 
-      ctx.fillStyle = bg.css;
-      ctx.fillRect(0, 0, vw, vh);
+      ctx.clearRect(0, 0, vw, vh);
 
       const bitmaps = getChapterBitmaps(chapterIdx);
       const bitmap = bitmaps[frameIdx];
@@ -446,24 +414,27 @@ export default function App() {
       const drawY = vh - drawHeight;
       const drawX = (vw - drawWidth) / 2 + offsetX;
 
+      ctx.globalCompositeOperation = 'source-over';
       ctx.drawImage(bitmap, drawX, drawY, drawWidth, drawHeight);
 
-      // Blend the side facing the text column so no vertical seam is visible.
-      const blendWidth = drawWidth * 0.22;
+      // Softly feather the text-facing edge with destination-out so no frame border appears.
+      const blendWidth = drawWidth * 0.18;
+      ctx.globalCompositeOperation = 'destination-out';
       if (offsetX >= 0) {
         const gradient = ctx.createLinearGradient(drawX, 0, drawX + blendWidth, 0);
-        gradient.addColorStop(0, bg.css);
-        gradient.addColorStop(1, `rgba(${bg.r}, ${bg.g}, ${bg.b}, 0)`);
+        gradient.addColorStop(0, 'rgba(0, 0, 0, 1)');
+        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = gradient;
         ctx.fillRect(drawX, drawY, blendWidth, drawHeight);
       } else {
         const rightEdge = drawX + drawWidth;
         const gradient = ctx.createLinearGradient(rightEdge - blendWidth, 0, rightEdge, 0);
-        gradient.addColorStop(0, `rgba(${bg.r}, ${bg.g}, ${bg.b}, 0)`);
-        gradient.addColorStop(1, bg.css);
+        gradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        gradient.addColorStop(1, 'rgba(0, 0, 0, 1)');
         ctx.fillStyle = gradient;
         ctx.fillRect(rightEdge - blendWidth, drawY, blendWidth, drawHeight);
       }
+      ctx.globalCompositeOperation = 'source-over';
     };
 
     const updateScrollState = () => {
@@ -501,8 +472,18 @@ export default function App() {
         }
       }
 
+      // Fade character canvas out smoothly once scrolling past Chapter 5 into Gallery/Credentials.
+      const lastChapterEl = sectionRefs.current[CHAPTERS.length - 1];
+      if (lastChapterEl && canvasRef.current) {
+        const chapterEnd = lastChapterEl.offsetTop + lastChapterEl.offsetHeight - vh * 0.5;
+        const fadeProgress = Math.max(0, Math.min(1, (scrollY - chapterEnd) / (vh * 0.45)));
+        canvasRef.current.style.opacity = String(1 - fadeProgress);
+      }
+
       targetOffsetX.current = getChapterTargetOffset(nextChapter, vw);
     };
+
+    updateScrollRef.current = updateScrollState;
 
     resizeCanvas();
     currentOffsetX.current = getChapterTargetOffset(0, window.innerWidth);
@@ -514,12 +495,7 @@ export default function App() {
       const isCancelled = () => cancelled;
       const urls = chapterUrlsRef.current;
 
-      const introBitmaps = await preloadSequence(urls['01-intro'], isCancelled, (firstImg) => {
-        const sampled = sampleTopLeftRgb(firstImg);
-        bgColorRef.current = sampled;
-        document.documentElement.style.setProperty('--bg-cream', sampled.css);
-      });
-
+      const introBitmaps = await preloadSequence(urls['01-intro'], isCancelled);
       if (cancelled) return;
       bitmapsMapRef.current.set('01-intro', introBitmaps);
       lastDrawnIndex.current = -1;
@@ -561,13 +537,21 @@ export default function App() {
       setCursorVisible(false);
     };
 
+    const handleResize = () => {
+      resizeCanvas();
+      updateScrollState();
+    };
+
     const tick = () => {
       const chapterIdx = activeChapterRef.current;
       const bitmaps = getChapterBitmaps(chapterIdx);
       const maxIdx = Math.max(0, bitmaps.length - 1);
 
-      currentFrame.current += (targetFrame.current - currentFrame.current) * 0.18;
-      currentOffsetX.current += (targetOffsetX.current - currentOffsetX.current) * 0.12;
+      const frameLerp = shouldReduceMotion ? 1 : 0.18;
+      const offsetLerp = shouldReduceMotion ? 1 : 0.12;
+
+      currentFrame.current += (targetFrame.current - currentFrame.current) * frameLerp;
+      currentOffsetX.current += (targetOffsetX.current - currentOffsetX.current) * offsetLerp;
 
       const clampedIndex = Math.max(0, Math.min(maxIdx, Math.round(currentFrame.current)));
       const offsetChanged =
@@ -591,10 +575,7 @@ export default function App() {
     rafId = window.requestAnimationFrame(tick);
 
     window.addEventListener('scroll', updateScrollState, { passive: true });
-    window.addEventListener('resize', () => {
-      resizeCanvas();
-      updateScrollState();
-    });
+    window.addEventListener('resize', handleResize);
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
     document.addEventListener('mouseleave', handleMouseLeave);
 
@@ -602,6 +583,7 @@ export default function App() {
       cancelled = true;
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', updateScrollState);
+      window.removeEventListener('resize', handleResize);
       window.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseleave', handleMouseLeave);
       for (const seq of bitmapsMapRef.current.values()) {
@@ -611,13 +593,22 @@ export default function App() {
       }
       bitmapsMapRef.current.clear();
     };
-  }, [mouseX, mouseY, cursorVisible]);
+  }, [mouseX, mouseY, cursorVisible, shouldReduceMotion]);
 
   const scrollToChapter = (chapterIndex: number) => {
     playHoverSound();
     const target = sectionRefs.current[chapterIndex];
     if (target) {
-      target.scrollIntoView({ behavior: 'smooth' });
+      target.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth' });
+    }
+    setMobileMenuOpen(false);
+  };
+
+  const scrollToId = (id: string) => {
+    playHoverSound();
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth' });
     }
     setMobileMenuOpen(false);
   };
@@ -638,22 +629,31 @@ export default function App() {
     }
   };
 
+  const handleInteractiveEnter = useCallback(() => {
+    playHoverSound();
+    setCursorHovered(true);
+  }, []);
+
+  const handleInteractiveLeave = useCallback(() => {
+    setCursorHovered(false);
+  }, []);
+
   const interactiveHandlers = {
-    onMouseEnter: () => {
-      playHoverSound();
-      setCursorHovered(true);
-    },
-    onMouseLeave: () => {
-      setCursorHovered(false);
-    },
+    onMouseEnter: handleInteractiveEnter,
+    onMouseLeave: handleInteractiveLeave,
   };
+
+  const filteredProjects =
+    selectedLayer === 'All'
+      ? PROJECTS
+      : PROJECTS.filter((project) => project.layer === selectedLayer);
 
   return (
     <div className="relative min-h-screen w-full md:cursor-none">
-      {/* Fixed 60fps GPU ImageBitmap Canvas */}
+      {/* Fixed 60fps GPU ImageBitmap Canvas with CSS mix-blend-multiply background removal */}
       <canvas
         ref={canvasRef}
-        className="fixed inset-0 z-0 pointer-events-none"
+        className="fixed inset-0 z-0 pointer-events-none mix-blend-multiply transition-opacity duration-300"
         aria-hidden="true"
       />
 
@@ -686,7 +686,7 @@ export default function App() {
               ? 'rgba(20, 20, 20, 0.06)'
               : 'rgba(20, 20, 20, 0)',
           }}
-          transition={{ duration: 0.18, ease: 'easeOut' }}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.18, ease: 'easeOut' }}
         />
       </div>
 
@@ -694,7 +694,7 @@ export default function App() {
       <header className="fixed top-0 left-0 w-full z-20 px-6 sm:px-10 md:px-14 py-6 flex justify-between items-center">
         <button
           type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          onClick={() => window.scrollTo({ top: 0, behavior: shouldReduceMotion ? 'auto' : 'smooth' })}
           className="flex items-center gap-2.5 text-[#141414] bg-transparent border-0 p-0 md:cursor-none"
           {...interactiveHandlers}
         >
@@ -711,7 +711,7 @@ export default function App() {
 
         {/* Desktop Nav Links */}
         <nav
-          className="hidden md:flex items-center gap-8 md:-translate-x-10"
+          className="hidden md:flex items-center gap-6 lg:gap-8 md:-translate-x-6"
           aria-label="Chapter Navigation"
         >
           {CHAPTERS.map((chapter, idx) => (
@@ -719,7 +719,7 @@ export default function App() {
               key={chapter.id}
               type="button"
               onClick={() => scrollToChapter(idx)}
-              className={`text-[17px] sm:text-[18px] bg-transparent border-0 p-0 transition-opacity md:cursor-none ${
+              className={`text-[16px] lg:text-[17px] bg-transparent border-0 p-0 transition-opacity md:cursor-none ${
                 activeChapter === idx
                   ? 'text-[#141414] font-medium opacity-100'
                   : 'text-[#141414] opacity-70 hover:opacity-100'
@@ -729,13 +729,37 @@ export default function App() {
               {chapter.navLabel}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => scrollToId('activities')}
+            className="text-[16px] lg:text-[17px] text-[#141414] opacity-70 hover:opacity-100 bg-transparent border-0 p-0 transition-opacity md:cursor-none"
+            {...interactiveHandlers}
+          >
+            Gallery
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToId('para-formation')}
+            className="text-[16px] lg:text-[17px] text-[#141414] opacity-70 hover:opacity-100 bg-transparent border-0 p-0 transition-opacity md:cursor-none"
+            {...interactiveHandlers}
+          >
+            Para-Formation
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToId('certificates')}
+            className="text-[16px] lg:text-[17px] text-[#141414] opacity-70 hover:opacity-100 bg-transparent border-0 p-0 transition-opacity md:cursor-none"
+            {...interactiveHandlers}
+          >
+            Credentials
+          </button>
         </nav>
 
         {/* Desktop Right CTA */}
         <button
           type="button"
           onClick={() => handleCopyEmail(true)}
-          className="hidden md:inline-block bg-transparent border-0 p-0 text-[17px] sm:text-[18px] text-[#141414] underline underline-offset-4 decoration-[#141414]/80 hover:opacity-55 transition-opacity md:cursor-none"
+          className="hidden md:inline-block bg-transparent border-0 p-0 text-[16px] lg:text-[17px] text-[#141414] underline underline-offset-4 decoration-[#141414]/80 hover:opacity-55 transition-opacity md:cursor-none"
           {...interactiveHandlers}
         >
           {headerToast ? `Copied: ${SITE_CONFIG.email}` : 'Get in touch'}
@@ -769,24 +793,45 @@ export default function App() {
 
       {/* Mobile Navigation Overlay */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-19 bg-[#F3E1D3]/95 backdrop-blur-md flex flex-col justify-center items-start px-8 gap-6 md:hidden">
+        <div className="fixed inset-0 z-19 bg-[#F3E1D3]/95 backdrop-blur-md flex flex-col justify-center items-start px-8 gap-5 md:hidden">
           {CHAPTERS.map((chapter, idx) => (
             <button
               key={chapter.id}
               type="button"
               onClick={() => scrollToChapter(idx)}
-              className="text-[28px] font-medium text-[#141414] bg-transparent border-0 p-0"
+              className="text-[26px] font-medium text-[#141414] bg-transparent border-0 p-0"
             >
               {chapter.navLabel}
             </button>
           ))}
           <button
             type="button"
+            onClick={() => scrollToId('activities')}
+            className="text-[26px] font-medium text-[#141414] bg-transparent border-0 p-0"
+          >
+            Gallery
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToId('para-formation')}
+            className="text-[26px] font-medium text-[#141414] bg-transparent border-0 p-0"
+          >
+            Para-Formation
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToId('certificates')}
+            className="text-[26px] font-medium text-[#141414] bg-transparent border-0 p-0"
+          >
+            Credentials
+          </button>
+          <button
+            type="button"
             onClick={() => {
               void handleCopyEmail(true);
               setMobileMenuOpen(false);
             }}
-            className="text-[28px] font-medium text-[#141414] underline underline-offset-4 decoration-[#141414]/80 bg-transparent border-0 p-0"
+            className="text-[26px] font-medium text-[#141414] underline underline-offset-4 decoration-[#141414]/80 bg-transparent border-0 p-0"
           >
             {headerToast ? 'Email copied' : 'Get in touch'}
           </button>
@@ -836,7 +881,11 @@ export default function App() {
               className={isIntro ? 'min-h-[220vh] relative' : 'min-h-[240vh] relative'}
             >
               <div className="sticky top-0 h-screen flex items-center px-6 sm:px-10 md:px-14 pointer-events-none">
-                <div className={`max-w-[540px] w-full pointer-events-auto ${alignClass}`}>
+                <div
+                  className={`${
+                    chapter.id === '03-developer' ? 'max-w-[590px]' : 'max-w-[540px]'
+                  } w-full pointer-events-auto ${alignClass}`}
+                >
                   {chapter.id === '01-intro' && (
                     <div>
                       <div
@@ -860,9 +909,13 @@ export default function App() {
                       </p>
 
                       <motion.div
-                        initial={{ opacity: 0, y: 8 }}
+                        initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.4, duration: 0.4, ease: 'easeOut' }}
+                        transition={{
+                          delay: shouldReduceMotion ? 0 : 0.4,
+                          duration: shouldReduceMotion ? 0 : 0.4,
+                          ease: 'easeOut',
+                        }}
                         className="flex flex-col items-start gap-2.5"
                       >
                         <div className="flex flex-wrap gap-2.5">
@@ -903,10 +956,10 @@ export default function App() {
 
                   {chapter.id === '02-graduate' && (
                     <motion.div
-                      initial={{ opacity: 0, y: 16 }}
+                      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
                       whileInView={{ opacity: 1, y: 0 }}
                       viewport={{ once: false, amount: 0.35 }}
-                      transition={{ duration: 0.45, ease: 'easeOut' }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.45, ease: 'easeOut' }}
                       className="space-y-5"
                     >
                       <div>
@@ -940,18 +993,18 @@ export default function App() {
 
                   {chapter.id === '03-developer' && (
                     <motion.div
-                      initial={{ opacity: 0, y: 16 }}
+                      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
                       whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: false, amount: 0.25 }}
-                      transition={{ duration: 0.45, ease: 'easeOut' }}
-                      className="space-y-4"
+                      viewport={{ once: false, amount: 0.2 }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.45, ease: 'easeOut' }}
+                      className="space-y-3.5"
                     >
                       <div className="flex items-end justify-between gap-4">
                         <div>
                           <p className="text-[13px] font-medium text-[#5A524C] mb-1">
                             03 / Engineering
                           </p>
-                          <h2 className="text-[26px] sm:text-[32px] font-semibold tracking-tight text-[#141414] leading-tight">
+                          <h2 className="text-[26px] sm:text-[31px] font-semibold tracking-tight text-[#141414] leading-tight">
                             {chapter.title}
                           </h2>
                         </div>
@@ -967,55 +1020,126 @@ export default function App() {
                         </a>
                       </div>
 
-                      <div className="flex flex-wrap gap-1.5">
-                        {chapter.stackTags?.map((tag) => (
-                          <span
-                            key={tag}
-                            className="px-2.5 py-1 rounded-full text-[12px] bg-[#F3E1D3]/80 backdrop-blur-md border border-[#141414]/15 text-[#141414]"
-                          >
-                            {tag}
-                          </span>
-                        ))}
+                      {/* Interactive Architecture / Stack Lens */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {ARCHITECTURE_LAYERS.map((layer) => {
+                          const active = selectedLayer === layer;
+                          return (
+                            <button
+                              key={layer}
+                              type="button"
+                              onClick={() => {
+                                setSelectedLayer(layer);
+                                window.requestAnimationFrame(() => updateScrollRef.current());
+                              }}
+                              className={`px-3 py-1 rounded-full text-[12px] border transition-colors md:cursor-none ${
+                                active
+                                  ? 'bg-[#141414] text-[#F3E1D3] border-[#141414]'
+                                  : 'bg-[#F3E1D3]/80 backdrop-blur-md border-[#141414]/18 text-[#141414] hover:border-[#141414]/50'
+                              }`}
+                              {...interactiveHandlers}
+                            >
+                              {layer}
+                            </button>
+                          );
+                        })}
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {chapter.projects?.map((project) => (
-                          <div
-                            key={project.title}
-                            className="bg-[#F3E1D3]/80 backdrop-blur-md border border-[#141414]/15 rounded-2xl p-4 text-[#141414] hover:border-[#141414]/40 transition-colors"
-                            {...interactiveHandlers}
-                          >
-                            <p className="text-[11px] font-medium text-[#5A524C]">
-                              {project.category}
-                            </p>
-                            <h3 className="text-[16px] font-semibold text-[#141414] mt-0.5">
-                              {project.title}
-                            </h3>
-                            <p className="text-[12.5px] leading-snug text-[#3A3532] mt-1.5">
-                              {project.description}
-                            </p>
-                            <div className="flex flex-wrap gap-1.5 mt-2.5">
-                              {project.tags.map((t) => (
-                                <span
-                                  key={t}
-                                  className="text-[11px] px-2 py-0.5 rounded-full bg-[#141414]/8 text-[#141414]"
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[62vh] overflow-y-auto pr-1">
+                        {filteredProjects.map((project) => {
+                          const isExpanded = expandedTradeoffId === project.id;
+                          return (
+                            <motion.div
+                              key={project.id}
+                              layout={!shouldReduceMotion}
+                              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.98 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
+                              className="bg-[#F3E1D3]/85 backdrop-blur-md border border-[#141414]/15 rounded-2xl p-4 text-[#141414] hover:border-[#141414]/40 transition-colors flex flex-col justify-between"
+                              {...interactiveHandlers}
+                            >
+                              <div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="text-[11px] font-medium text-[#5A524C]">
+                                    {project.category}
+                                  </p>
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#141414]/8 text-[#141414]">
+                                    {project.layer}
+                                  </span>
+                                </div>
+                                <h3 className="text-[16px] font-semibold text-[#141414] mt-0.5">
+                                  {project.title}
+                                </h3>
+                                <p className="text-[12.5px] leading-snug text-[#3A3532] mt-1.5">
+                                  {project.description}
+                                </p>
+                                <div className="flex flex-wrap gap-1.5 mt-2.5">
+                                  {project.tags.map((t) => (
+                                    <span
+                                      key={t}
+                                      className="text-[11px] px-2 py-0.5 rounded-full bg-[#141414]/8 text-[#141414]"
+                                    >
+                                      {t}
+                                    </span>
+                                  ))}
+                                </div>
+
+                                {isExpanded && (
+                                  <div className="mt-3 pt-2.5 border-t border-[#141414]/12 space-y-1.5 text-[11.5px] text-[#3A3532]">
+                                    <p>
+                                      <strong className="text-[#141414]">Challenge:</strong>{' '}
+                                      {project.challenge}
+                                    </p>
+                                    <p>
+                                      <strong className="text-[#141414]">Decision:</strong>{' '}
+                                      {project.architectureDecision}
+                                    </p>
+                                    <p>
+                                      <strong className="text-[#141414]">Outcome:</strong>{' '}
+                                      {project.outcome}
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2 mt-3 pt-2.5 border-t border-[#141414]/10">
+                                <button
+                                  type="button"
+                                  onClick={() => setDemoProject(project)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#141414] text-[#F3E1D3] text-[11.5px] hover:bg-[#2B2623] transition-colors md:cursor-none"
                                 >
-                                  {t}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        ))}
+                                  <Play size={11} />
+                                  Launch Live Demo
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedTradeoffId(isExpanded ? null : project.id)
+                                  }
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#141414]/20 text-[11.5px] text-[#141414] hover:bg-[#141414]/8 transition-colors md:cursor-none"
+                                >
+                                  Tradeoffs
+                                  <ChevronDown
+                                    size={12}
+                                    className={`transition-transform ${
+                                      isExpanded ? 'rotate-180' : ''
+                                    }`}
+                                  />
+                                </button>
+                              </div>
+                            </motion.div>
+                          );
+                        })}
                       </div>
                     </motion.div>
                   )}
 
                   {chapter.id === '04-sports' && (
                     <motion.div
-                      initial={{ opacity: 0, y: 16 }}
+                      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
                       whileInView={{ opacity: 1, y: 0 }}
                       viewport={{ once: false, amount: 0.35 }}
-                      transition={{ duration: 0.45, ease: 'easeOut' }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.45, ease: 'easeOut' }}
                       className="space-y-5"
                     >
                       <div>
@@ -1043,10 +1167,10 @@ export default function App() {
 
                   {chapter.id === '05-theatre' && (
                     <motion.div
-                      initial={{ opacity: 0, y: 16 }}
+                      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
                       whileInView={{ opacity: 1, y: 0 }}
                       viewport={{ once: false, amount: 0.35 }}
-                      transition={{ duration: 0.45, ease: 'easeOut' }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.45, ease: 'easeOut' }}
                       className="space-y-5"
                     >
                       <div>
@@ -1094,6 +1218,29 @@ export default function App() {
           );
         })}
       </main>
+
+      {/* Para-Activities & Extracurricular Gallery */}
+      <ActivitiesGallery
+        onInteractiveEnter={handleInteractiveEnter}
+        onInteractiveLeave={handleInteractiveLeave}
+        onLayoutChange={() => updateScrollRef.current()}
+      />
+
+      {/* Para-University & Para-Formation */}
+      <ParaUniversitySection
+        onInteractiveEnter={handleInteractiveEnter}
+        onInteractiveLeave={handleInteractiveLeave}
+        onLayoutChange={() => updateScrollRef.current()}
+      />
+
+      {/* Verified Certificates & Credentials */}
+      <CertificatesSection
+        onInteractiveEnter={handleInteractiveEnter}
+        onInteractiveLeave={handleInteractiveLeave}
+      />
+
+      {/* Lazy-Mounted Project Live Demo Modal */}
+      <LiveDemoModal project={demoProject} onClose={() => setDemoProject(null)} />
     </div>
   );
 }
