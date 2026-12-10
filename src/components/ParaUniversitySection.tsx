@@ -1,3 +1,5 @@
+'use client';
+
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { BookOpen, Compass } from 'lucide-react';
@@ -6,16 +8,10 @@ import { PARA_FORMATIONS, type ParaCategory } from '../data/paraformation';
 const PARA_CATEGORIES: ParaCategory[] = ['All', 'Para-University', 'Para-Formation'];
 
 interface ParaUniversitySectionProps {
-  onInteractiveEnter?: () => void;
-  onInteractiveLeave?: () => void;
   onLayoutChange?: () => void;
 }
 
-export function ParaUniversitySection({
-  onInteractiveEnter,
-  onInteractiveLeave,
-  onLayoutChange,
-}: ParaUniversitySectionProps) {
+export function ParaUniversitySection({ onLayoutChange }: ParaUniversitySectionProps) {
   const shouldReduceMotion = useReducedMotion();
   const [selectedCategory, setSelectedCategory] = useState<ParaCategory>('All');
 
@@ -40,24 +36,22 @@ export function ParaUniversitySection({
         initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.15 }}
-        transition={{ duration: shouldReduceMotion ? 0 : 0.45, ease: 'easeOut' }}
-        className="space-y-8"
+        transition={{ duration: shouldReduceMotion ? 0 : 0.5, ease: 'easeOut' }}
+        className="space-y-10"
       >
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
-            <p className="text-[13px] font-medium text-[#5A524C] mb-1.5">
-              07 / Campus Life &amp; Continuous Learning
-            </p>
-            <h2 className="text-[28px] sm:text-[36px] font-semibold tracking-tight text-[#141414] leading-tight">
+            <p className="text-caption font-medium text-secondary mb-2">07 / Campus Life &amp; Continuous Learning</p>
+            <h2 className="text-heading-xl font-semibold tracking-tight text-primary leading-tight">
               Para-University &amp; Para-Formation
             </h2>
-            <p className="text-[15px] sm:text-[16px] text-[#5A524C] mt-2 max-w-2xl">
+            <p className="text-body text-secondary mt-2 max-w-2xl">
               Campus clubs, athletics, peer mentorship, and self-directed technical formations
               shaping how I build and collaborate.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
             {PARA_CATEGORIES.map((category) => {
               const active = selectedCategory === category;
               return (
@@ -65,12 +59,10 @@ export function ParaUniversitySection({
                   key={category}
                   type="button"
                   onClick={() => handleFilterClick(category)}
-                  onMouseEnter={onInteractiveEnter}
-                  onMouseLeave={onInteractiveLeave}
-                  className={`px-4 py-1.5 rounded-full text-[13px] border transition-colors md:cursor-none ${
+                  className={`px-4 py-1.5 rounded-full text-caption font-medium border transition-colors ${
                     active
-                      ? 'bg-[#141414] text-[#F3E1D3] border-[#141414]'
-                      : 'bg-[#F3E1D3]/80 text-[#141414] border-[#141414]/20 hover:border-[#141414]/50'
+                      ? 'bg-primary text-bg-primary border-primary'
+                      : 'bg-surface text-primary border-subtle hover:border-primary/50'
                   }`}
                 >
                   {category}
@@ -80,52 +72,55 @@ export function ParaUniversitySection({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((item) => {
             const isParaUni = item.category === 'Para-University';
             return (
               <motion.article
                 key={item.id}
                 layout={!shouldReduceMotion}
-                className="bg-[#F3E1D3]/85 backdrop-blur-md border border-[#141414]/15 rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-[#141414]/40 transition-colors"
+                initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: shouldReduceMotion ? 0 : 0.3, ease: 'easeOut' }}
+                className="card card-elevated p-6 flex flex-col gap-4"
               >
-                <div className="space-y-3">
+                <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium bg-[#141414]/8 text-[#141414]">
-                      {isParaUni ? <Compass size={13} /> : <BookOpen size={13} />}
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-caption font-medium bg-primary/10 text-primary">
+                      {isParaUni ? <Compass size={14} /> : <BookOpen size={14} />}
                       {item.category}
                     </span>
-                    <span className="text-[12px] font-medium text-[#5A524C]">{item.period}</span>
+                    <span className="text-caption font-medium text-secondary">{item.period}</span>
                   </div>
 
                   <div>
-                    <h3 className="text-[17px] font-semibold text-[#141414] leading-snug">
+                    <h3 className="text-heading-sm font-semibold text-primary leading-snug">
                       {item.title}
                     </h3>
-                    <p className="text-[13px] text-[#5A524C] mt-1">
+                    <p className="text-body-sm text-secondary mt-1">
                       {item.organization} · {item.location}
                     </p>
                   </div>
 
-                  <p className="text-[13.5px] leading-relaxed text-[#3A3532]">
+                  <p className="text-body-sm leading-relaxed text-primary/70">
                     {item.description}
                   </p>
 
-                  <ul className="space-y-1.5 text-[12.5px] leading-relaxed text-[#3A3532]">
+                  <ul className="space-y-2 text-body-sm leading-relaxed text-primary/70">
                     {item.highlights.map((point) => (
                       <li key={point} className="flex gap-2">
-                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#141414]" />
+                        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
                         <span>{point}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 pt-3 border-t border-[#141414]/10">
+                <div className="flex flex-wrap gap-2 pt-2 border-t border-subtle">
                   {item.skills.map((skill) => (
                     <span
                       key={skill}
-                      className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#FAF2EB] border border-[#141414]/12 text-[#141414]"
+                      className="text-caption px-2.5 py-0.5 rounded-full bg-primary/10 text-primary"
                     >
                       {skill}
                     </span>

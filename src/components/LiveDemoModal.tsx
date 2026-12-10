@@ -1,7 +1,10 @@
+'use client';
+
 import { useEffect, useState } from 'react';
 import { ExternalLink, Monitor, Smartphone, ShieldAlert } from 'lucide-react';
 import type { ProjectItem } from '../data/projects';
-import { ModalShell } from './ModalShell';
+import { Modal } from './ui/Modal';
+import { Button } from './ui/Button';
 
 interface LiveDemoModalProps {
   project: ProjectItem | null;
@@ -28,147 +31,146 @@ export function LiveDemoModal({ project, onClose }: LiveDemoModalProps) {
     return () => window.clearTimeout(timeoutId);
   }, [project, iframeLoaded, embedBlocked]);
 
+  if (!project) return null;
+
   return (
-    <ModalShell
-      open={project !== null}
+    <Modal
+      open={true}
       onClose={onClose}
-      title={project ? `${project.title} Live Preview` : 'Live Preview'}
-      subtitle={project?.category}
-      maxWidthClass="max-w-5xl"
+      title={`${project.title} Live Preview`}
+      description={project.category}
+      maxWidth="xl"
     >
-      {project && (
-        <div className="space-y-5">
-          {/* Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#141414]/8 border border-[#141414]/12">
-              <button
-                type="button"
-                onClick={() => setViewport('desktop')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] transition-colors ${
-                  viewport === 'desktop'
-                    ? 'bg-[#141414] text-[#F3E1D3]'
-                    : 'text-[#141414] hover:bg-[#141414]/10'
-                }`}
-              >
-                <Monitor size={14} />
-                Desktop
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewport('mobile')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] transition-colors ${
-                  viewport === 'mobile'
-                    ? 'bg-[#141414] text-[#F3E1D3]'
-                    : 'text-[#141414] hover:bg-[#141414]/10'
-                }`}
-              >
-                <Smartphone size={14} />
-                Mobile
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <a
-                href={project.repoUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-[#141414]/25 text-[13px] text-[#141414] hover:bg-[#141414]/10 transition-colors"
-              >
-                Source
-                <ExternalLink size={13} />
-              </a>
-              <a
-                href={project.liveDemoUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#141414] text-[#F3E1D3] text-[13px] hover:bg-[#2B2623] transition-colors"
-              >
-                Open in New Tab
-                <ExternalLink size={13} />
-              </a>
-            </div>
+      <div className="space-y-6">
+        {/* Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-surface border border-subtle" role="group" aria-label="Viewport selector">
+            <Button
+              type="button"
+              variant={viewport === 'desktop' ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => setViewport('desktop')}
+              className="gap-1.5"
+            >
+              <Monitor size={15} />
+              Desktop
+            </Button>
+            <Button
+              type="button"
+              variant={viewport === 'mobile' ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => setViewport('mobile')}
+              className="gap-1.5"
+            >
+              <Smartphone size={15} />
+              Mobile
+            </Button>
           </div>
 
-          {/* Lazy-Mounted Demo Stage */}
-          <div className="w-full rounded-2xl border border-[#141414]/15 bg-[#FAF2EB] overflow-hidden">
-            {embedBlocked ? (
-              <div className="p-4 sm:p-6 space-y-4">
-                <div className="flex items-start gap-3 p-3.5 rounded-xl bg-[#F3E1D3] border border-[#141414]/15 text-[13px] text-[#3A3532]">
-                  <ShieldAlert size={18} className="shrink-0 mt-0.5 text-[#141414]" />
-                  <div>
-                    <p className="font-semibold text-[#141414]">
-                      Embedded iframe restricted by security headers
-                    </p>
-                    <p className="mt-0.5">
-                      Showing static architecture preview instead. Use &ldquo;Open in New Tab&rdquo;
-                      above to interact with the full deployment.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#141414]/12 bg-[#F3E1D3]">
-                  <img
-                    src={project.demoFallbackMedia}
-                    alt={`${project.title} preview`}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="relative flex justify-center bg-[#EAD5C4]/45 p-3 sm:p-4">
-                {!iframeLoaded && (
-                  <div className="absolute inset-3 sm:inset-4 rounded-xl bg-[#F3E1D3] border border-[#141414]/10 flex flex-col items-center justify-center gap-3 z-10">
-                    <div className="w-10 h-10 rounded-full border-2 border-[#141414]/20 border-t-[#141414] animate-spin" />
-                    <p className="text-[13px] text-[#5A524C]">
-                      Mounting live sandbox for {project.title}...
-                    </p>
-                  </div>
-                )}
-                <iframe
-                  key={`${project.id}-${viewport}`}
-                  src={project.liveDemoUrl}
-                  title={`${project.title} live demo`}
-                  loading="lazy"
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                  onLoad={() => setIframeLoaded(true)}
-                  onError={() => setEmbedBlocked(true)}
-                  className={`h-[440px] sm:h-[500px] rounded-xl border border-[#141414]/15 bg-white transition-all duration-300 ${
-                    viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full'
-                  }`}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Engineering Tradeoff Callout */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="rounded-2xl bg-[#FAF2EB] border border-[#141414]/12 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5A524C]">
-                Challenge
-              </p>
-              <p className="text-[13px] leading-relaxed text-[#141414] mt-1.5">
-                {project.challenge}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-[#FAF2EB] border border-[#141414]/12 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5A524C]">
-                Architecture Decision
-              </p>
-              <p className="text-[13px] leading-relaxed text-[#141414] mt-1.5">
-                {project.architectureDecision}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-[#FAF2EB] border border-[#141414]/12 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5A524C]">
-                Outcome
-              </p>
-              <p className="text-[13px] leading-relaxed text-[#141414] mt-1.5">
-                {project.outcome}
-              </p>
-            </div>
+          <div className="flex items-center gap-2">
+            <a
+              href={project.repoUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-outline gap-2"
+            >
+              Source
+              <ExternalLink size={15} />
+            </a>
+            <a
+              href={project.liveDemoUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-primary gap-2"
+            >
+              Open in New Tab
+              <ExternalLink size={15} />
+            </a>
           </div>
         </div>
-      )}
-    </ModalShell>
+
+        {/* Demo Stage */}
+        <div className="w-full rounded-xl border border-subtle bg-surface overflow-hidden">
+          {embedBlocked ? (
+            <div className="p-6 space-y-5">
+              <div className="flex items-start gap-4 p-4 rounded-lg bg-primary/5 border border-subtle">
+                <ShieldAlert size={20} className="shrink-0 mt-0.5 text-primary" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold text-primary">
+                    Embedded iframe restricted by security headers
+                  </p>
+                  <p className="text-body-sm text-primary/70 mt-1">
+                    Showing static architecture preview instead. Use &ldquo;Open in New Tab&rdquo;
+                    above to interact with the full deployment.
+                  </p>
+                </div>
+              </div>
+
+              <div className="aspect-[16/10] w-full overflow-hidden rounded-lg border border-subtle bg-surface">
+                <img
+                  src={project.demoFallbackMedia}
+                  alt={`${project.title} preview`}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="relative flex justify-center bg-primary/5 p-4">
+              {!iframeLoaded && (
+                <div className="absolute inset-4 rounded-lg bg-surface border border-subtle flex flex-col items-center justify-center gap-3 z-10">
+                  <div className="w-10 h-10 rounded-full border-2 border-subtle border-t-primary animate-spin" aria-label="Loading live demo" />
+                  <p className="text-body-sm text-secondary">
+                    Mounting live sandbox for {project.title}...
+                  </p>
+                </div>
+              )}
+              <iframe
+                key={`${project.id}-${viewport}`}
+                src={project.liveDemoUrl}
+                title={`${project.title} live demo`}
+                loading="lazy"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                onLoad={() => setIframeLoaded(true)}
+                onError={() => setEmbedBlocked(true)}
+                className={`rounded-lg border border-subtle bg-white transition-all duration-300 ease-out ${
+                  viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full'
+                }`}
+                style={{
+                  height: viewport === 'mobile' ? '560px' : '500px',
+                }}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Engineering Tradeoff Callout */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="card p-5">
+            <p className="text-caption font-semibold tracking-wider text-secondary mb-2">
+              Challenge
+            </p>
+            <p className="text-body-sm leading-relaxed text-primary">
+              {project.challenge}
+            </p>
+          </div>
+          <div className="card p-5">
+            <p className="text-caption font-semibold tracking-wider text-secondary mb-2">
+              Architecture Decision
+            </p>
+            <p className="text-body-sm leading-relaxed text-primary">
+              {project.architectureDecision}
+            </p>
+          </div>
+          <div className="card p-5">
+            <p className="text-caption font-semibold tracking-wider text-secondary mb-2">
+              Outcome
+            </p>
+            <p className="text-body-sm leading-relaxed text-primary">
+              {project.outcome}
+            </p>
+          </div>
+        </div>
+      </div>
+    </Modal>
   );
 }

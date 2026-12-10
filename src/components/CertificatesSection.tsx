@@ -1,8 +1,11 @@
+'use client';
+
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Award, ExternalLink, Eye } from 'lucide-react';
 import { CERTIFICATES, type CertificateItem } from '../data/certificates';
-import { ModalShell } from './ModalShell';
+import { Modal } from './ui/Modal';
+import { Button } from './ui/Button';
 
 interface CertificatesSectionProps {
   onInteractiveEnter?: () => void;
@@ -19,59 +22,55 @@ export function CertificatesSection({
   return (
     <section
       id="certificates"
-      className="relative z-10 px-6 sm:px-10 md:px-14 pb-28 pt-10 max-w-6xl mx-auto"
+      className="relative z-10 px-6 sm:px-10 md:px-14 py-20 max-w-6xl mx-auto"
     >
       <motion.div
         initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.15 }}
-        transition={{ duration: shouldReduceMotion ? 0 : 0.45, ease: 'easeOut' }}
-        className="space-y-8"
+        transition={{ duration: shouldReduceMotion ? 0 : 0.5, ease: 'easeOut' }}
+        className="space-y-10"
       >
         <div>
-          <p className="text-[13px] font-medium text-[#5A524C] mb-1.5">
-            08 / Verified Credentials
-          </p>
-          <h2 className="text-[28px] sm:text-[36px] font-semibold tracking-tight text-[#141414] leading-tight">
+          <p className="text-caption font-medium text-secondary mb-2">08 / Verified Credentials</p>
+          <h2 className="text-heading-xl font-semibold tracking-tight text-primary leading-tight">
             Certificates &amp; Academic Credentials
           </h2>
-          <p className="text-[15px] sm:text-[16px] text-[#5A524C] mt-2 max-w-2xl">
+          <p className="text-body text-secondary mt-2 max-w-2xl">
             Formal academic foundation and specialized engineering credentials.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {CERTIFICATES.map((cert) => (
             <div
               key={cert.id}
-              className="bg-[#F3E1D3]/85 backdrop-blur-md border border-[#141414]/15 rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-[#141414]/40 transition-colors"
+              className="card card-elevated p-6 flex flex-col"
             >
-              <div className="space-y-3">
+              <div className="flex-1 space-y-4">
                 <div className="flex items-start justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium bg-[#141414]/8 text-[#141414]">
-                    <Award size={13} />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-caption font-medium bg-primary/10 text-primary">
+                    <Award size={14} />
                     {cert.category}
                   </span>
-                  <span className="text-[12.5px] font-medium text-[#5A524C]">
-                    {cert.issueDate}
-                  </span>
+                  <span className="text-caption font-medium text-secondary">{cert.issueDate}</span>
                 </div>
 
                 <div>
-                  <h3 className="text-[18px] font-semibold text-[#141414] leading-snug">
+                  <h3 className="text-heading-sm font-semibold text-primary leading-snug">
                     {cert.title}
                   </h3>
-                  <p className="text-[13.5px] text-[#5A524C] mt-1">{cert.issuer}</p>
-                  <p className="text-[12px] text-[#5A524C] mt-0.5">
+                  <p className="text-body-sm text-secondary mt-1">{cert.issuer}</p>
+                  <p className="text-caption text-secondary mt-0.5">
                     ID: {cert.credentialId}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {cert.skills.map((skill) => (
                     <span
                       key={skill}
-                      className="text-[11.5px] px-2.5 py-0.5 rounded-full bg-[#FAF2EB] border border-[#141414]/12 text-[#141414]"
+                      className="text-caption px-2.5 py-0.5 rounded-full bg-primary/10 text-primary"
                     >
                       {skill}
                     </span>
@@ -79,27 +78,27 @@ export function CertificatesSection({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[#141414]/10">
-                <button
+              <div className="flex flex-wrap items-center gap-3 mt-4 pt-4 border-t border-subtle">
+                <Button
                   type="button"
                   onClick={() => setPreviewCert(cert)}
                   onMouseEnter={onInteractiveEnter}
                   onMouseLeave={onInteractiveLeave}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#141414] text-[#F3E1D3] text-[12.5px] hover:bg-[#2B2623] transition-colors md:cursor-none"
+                  className="btn-primary gap-2"
                 >
-                  <Eye size={13} />
+                  <Eye size={15} />
                   Preview Certificate
-                </button>
+                </Button>
                 <a
                   href={cert.verificationUrl}
                   target="_blank"
                   rel="noreferrer"
                   onMouseEnter={onInteractiveEnter}
                   onMouseLeave={onInteractiveLeave}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-[#141414]/25 text-[12.5px] text-[#141414] hover:bg-[#141414]/8 transition-colors md:cursor-none"
+                  className="btn btn-outline gap-2"
                 >
                   Verify Credential
-                  <ExternalLink size={13} />
+                  <ExternalLink size={15} />
                 </a>
               </div>
             </div>
@@ -107,34 +106,34 @@ export function CertificatesSection({
         </div>
       </motion.div>
 
-      <ModalShell
+      <Modal
         open={previewCert !== null}
         onClose={() => setPreviewCert(null)}
         title={previewCert?.title ?? ''}
-        subtitle={
+        description={
           previewCert
             ? `${previewCert.issuer} · Issued ${previewCert.issueDate} · ID ${previewCert.credentialId}`
             : ''
         }
-        maxWidthClass="max-w-3xl"
+        maxWidth="xl"
       >
         {previewCert && (
-          <div className="space-y-4">
-            <div className="aspect-[900/620] w-full overflow-hidden rounded-2xl border border-[#141414]/15 bg-[#FAF2EB]">
+          <div className="space-y-5">
+            <div className="aspect-[900/620] w-full overflow-hidden rounded-xl border border-subtle bg-surface">
               <img
                 src={previewCert.previewImage}
                 alt={`${previewCert.title} credential`}
                 width={900}
                 height={620}
-                className="w-full h-full object-contain"
+                className="w-full h-full object-contain p-4"
               />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {previewCert.skills.map((skill) => (
                   <span
                     key={skill}
-                    className="text-[12px] px-2.5 py-0.5 rounded-full bg-[#FAF2EB] border border-[#141414]/15 text-[#141414]"
+                    className="text-caption px-2.5 py-0.5 rounded-full bg-primary/10 text-primary"
                   >
                     {skill}
                   </span>
@@ -144,15 +143,15 @@ export function CertificatesSection({
                 href={previewCert.verificationUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#141414] text-[#F3E1D3] text-[13px] hover:bg-[#2B2623] transition-colors"
+                className="btn btn-primary gap-2"
               >
                 Verify Credential
-                <ExternalLink size={14} />
+                <ExternalLink size={16} />
               </a>
             </div>
           </div>
         )}
-      </ModalShell>
+      </Modal>
     </section>
   );
 }
